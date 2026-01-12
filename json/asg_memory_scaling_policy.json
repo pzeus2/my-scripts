@@ -1,0 +1,16 @@
+{
+    "CustomizedMetricSpecification": {
+      "MetricName": "MemoryScalingPolicy",
+      "Namespace": "CWAgent",
+      "Dimensions": [
+        {
+          "Name": "AutoScalingGroupName",
+          "Value": "ASG_Name"
+        }
+      ],
+      "Statistic": "Average"
+    },
+    "TargetValue" : 2000000000
+  }
+
+  aws autoscaling put-scaling-policy --policy-name MemoryScalingPolicy --auto-scaling-group-name "ASG_Name" --policy-type TargetTrackingScaling --target-tracking-configuration file://asg_memory_scaling_policy.json --region us-east-1

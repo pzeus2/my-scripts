@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Update Apache Tomcat 9.0.x to the latest minor version",
+  "parameters": {
+    "TomcatVersion": {
+      "type": "String",
+      "description": "Tomcat version to install (e.g., 9.0.108)",
+      "default": "9.0.108"
+    }
+  },
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "updateTomcat",
+      "inputs": {
+        "runCommand": [
+          "#!/bin/bash",
+          "# Download and extract Tomcat",
+          "wget https://dlcdn.apache.org/tomcat/tomcat-9/v{{ TomcatVersion }}/bin/apache-tomcat-{{ TomcatVersion }}.tar.gz",
+          "tar -xvf apache-tomcat-{{ TomcatVersion }}.tar.gz",
+          "mv apache-tomcat-{{ TomcatVersion }} /usr/share",
+          "",
+          "# Copy files from old version to new version",
+          "cd /usr/share/tomcat",
+          "cp appspec.yml bitbucket-pipelines.yml /usr/share/apache-tomcat-{{ TomcatVersion }} 2>/dev/null || true",
+          "cd /usr/share/apache-tomcat-{{ TomcatVersion }}/conf",
+          "yes | cp /usr/share/tomcat/conf/server.xml /usr/share/tomcat/conf/tomcat-users.xml /usr/share/tomcat/conf/web.xml /usr/share/tomcat/conf/context.xml ./",
+          "cd /usr/share/apache-tomcat-{{ TomcatVersion }}/lib",
+          "yes | cp -f /usr/share/tomcat/lib/istack-commons-runtime-*.jar /usr/share/tomcat/lib/jakarta.servlet.jsp.jstl-*.jar /usr/share/tomcat/lib/jakarta.servlet.jsp.jstl-api-*.jar /usr/share/tomcat/lib/javax.activation-api-*.jar /usr/share/tomcat/lib/jaxb-api.jar /usr/share/tomcat/lib/jaxb-runtime.jar /usr/share/tomcat/lib/OpenIdpRealm-*.jar /usr/share/tomcat/lib/postgresql-*.jar /usr/share/tomcat/lib/tomcat-oidcauth-*-tomcat90.jar ./ 2>/dev/null || true",
+          "",
+          "# Create gc logs directory",
+          "cd /usr/share/apache-tomcat-{{ TomcatVersion }}/logs",
+          "mkdir gc-",
+          "# Zip and move webapps folder",
+          "cd /usr/share/tomcat",
+          "zip -r webapps.zip webapps 2>/dev/null || true",
+          "zip -r scripts.zip scripts 2>/dev/null || true",
+          "mv webapps.zip scripts.zip /usr/share/apache-tomcat-{{ TomcatVersion }} 2>/dev/null || true",
+          "cd /usr/share/apache-tomcat-{{ TomcatVersion }}",
+          "rm -rf webapps",
+          "unzip webapps.zip 2>/dev/null && rm -rf webapps.zip || true",
+          "unzip scripts.zip 2>/dev/null && rm -rf scripts.zip || true",
+          "chown -R tomcat:tomcat *",
+          "",
+          "# Set ownership and create symlink",
+          "cd /usr/share",
+          "sudo chown -R tomcat:tomcat apache-tomcat-{{ TomcatVersion }}",
+          "rm -rf tomcat.old 2>/dev/null || true",
+          "mv tomcat tomcat.old",
+          "sudo ln -s /usr/share/apache-tomcat-{{ TomcatVersion }}/ /usr/share/tomcat",
+          "sudo chown -R tomcat:tomcat /usr/share/tomcat",
+          "sudo service tomcat restart"
+        ]
+      }
+    }
+  ]
+}
