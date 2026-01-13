@@ -1,0 +1,101 @@
+name: Terraform Deployment Pipeline
+trigger: none
+
+stages:
+  - stage: TerraformInitValidatePlan
+    displayName: 'Terraform Plan Stage'
+    jobs:
+      - job: PrePlanJob
+        displayName: 'Terraform Install, Init, Validate, and Plan'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: ms-devlabs.custom-terraform-tasks.custom-terraform-installer-task.TerraformInstaller@1
+            displayName: 'Install Terraform latest'
+
+          - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
+            displayName: Init
+            inputs:
+              provider: aws
+              workingDirectory: $(System.DefaultWorkingDirectory)
+              backendServiceAWS: <ado backend service name>
+              backendAWSBucketName: <s3 bucket name>
+              backendAWSKey: <tfstate s3 object key>
+              commandOptions: '<terraform command options>'
+
+          - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
+            displayName: Validate
+            inputs:
+              provider: aws
+              command: validate
+              workingDirectory: $(System.DefaultWorkingDirectory)
+
+          - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
+            displayName: Plan
+            inputs:
+              provider: aws
+              command: plan
+              workingDirectory: $(System.DefaultWorkingDirectory)
+              backendServiceAWS: <ado backend service name>
+              environmentServiceNameAWS: <ado backend service name>
+              backendAWSBucketName: <s3 bucket name>
+              backendAWSKey: <tfstate s3 object key>
+              commandOptions: '<terraform command options>'
+
+  - stage: TerraformApply
+    displayName: 'Terraform Apply Stage'
+    dependsOn: TerraformInitValidatePlan
+    jobs:
+      - deployment: TerraformApplyJob
+        displayName: 'Terraform Apply with Approval'
+        environment: <ado environment name for approvals>
+        strategy:
+          runOnce:
+            deploy:
+              pool:
+                vmImage: 'ubuntu-latest'
+              steps:
+                - checkout: self
+                - task: ms-devlabs.custom-terraform-tasks.custom-terraform-installer-task.TerraformInstaller@1
+                  displayName: 'Install Terraform latest'
+
+                - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
+                  displayName: Init
+                  inputs:
+                    provider: aws
+                    workingDirectory: $(System.DefaultWorkingDirectory)
+                    backendServiceAWS: <ado backend service name>
+                    backendAWSBucketName: <s3 bucket name>
+                    backendAWSKey: <tfstate s3 object key>
+                    commandOptions: '<terraform command options>'
+
+                - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
+                  displayName: Validate
+                  inputs:
+                    provider: aws
+                    command: validate
+                    workingDirectory: $(System.DefaultWorkingDirectory)
+
+                - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
+                  displayName: Plan
+                  inputs:
+                    provider: aws
+                    command: plan
+                    workingDirectory: $(System.DefaultWorkingDirectory)
+                    backendServiceAWS: <ado backend service name>
+                    environmentServiceNameAWS: <ado backend service name>
+                    backendAWSBucketName: <s3 bucket name>
+                    backendAWSKey: <tfstate s3 object key>
+                    commandOptions: '<terraform command options>'
+
+                - task: ms-devlabs.custom-terraform-tasks.custom-terraform-release-task.TerraformTaskV4@4
+                  displayName: Apply
+                  inputs:
+                    provider: aws
+                    command: apply
+                    workingDirectory: $(System.DefaultWorkingDirectory)
+                    backendServiceAWS: <ado backend service name>
+                    environmentServiceNameAWS: <ado backend service name>
+                    backendAWSBucketName: <s3 bucket name>
+                    backendAWSKey: <tfstate s3 object key>
+                    commandOptions: '<terraform command options>'
